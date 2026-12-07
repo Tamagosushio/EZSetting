@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "main"
+  pull_request:
+    branches:
+      - "main"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: "ubuntu-latest"
+            bin_path: "build/ezsetting"
+          - os: "windows-latest"
+            bin_path: "build/Release/ezsetting.exe"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Configure CMake
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      
+      - name: Smoke test
+        shell: bash
+        run: |
+          set +e
+          output=$("./${{ matrix.bin_path }}" 2>&1)
+          status=$?
+          set -e
+          echo "$output"
+          if [ "$status" -eq 0 ]; then
+            echo "Error: expected non-zero exit code without arguments"
+            exit 1
+          fi
+          echo "$output" | grep -q "Usage:"
+
