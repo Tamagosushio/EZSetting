@@ -544,7 +544,7 @@ Component JsonEditor::BuildRenameModal() {
     return false;
   });
   auto buttons = Container::Horizontal({
-    Button("OK", [this] { OnAddSubmit(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
+    Button("OK", [this] { OnRenameSubmit(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
     Button("Cancel", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
   });
   auto modal = Container::Vertical({
