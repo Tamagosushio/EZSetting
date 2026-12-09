@@ -624,7 +624,7 @@ void JsonEditor::OnMoveUp() {
   json& parent = GetNode(input_json_, path);
   if (parent.is_array()) {
     try {
-      int index = std::stoul(key);
+      int index = static_cast<int>(std::stoul(key));
       if (index > 0) {
         next_focus_key = std::to_string(index - 1);
       }
@@ -633,7 +633,7 @@ void JsonEditor::OnMoveUp() {
 
   ExecuteMoveKey(path, key, -1);
   history_manager_.Push({
-    [this, path, key]() { ExecuteMoveKey(path, key, 1); },
+    [this, path, next_focus_key]() { ExecuteMoveKey(path, next_focus_key, 1); },
     [this, path, key]() { ExecuteMoveKey(path, key, -1); },
     path,
     key
@@ -656,8 +656,8 @@ void JsonEditor::OnMoveDown() {
   json& parent = GetNode(input_json_, path);
   if (parent.is_array()) {
     try {
-      int index = std::stoul(key);
-      if (index < parent.size() - 1) {
+      int index = static_cast<int>(std::stoul(key));
+      if (!parent.empty() && static_cast<size_t>(index) + 1 < parent.size()) {
         next_focus_key = std::to_string(index + 1);
       }
     } catch (...) {}
@@ -665,7 +665,7 @@ void JsonEditor::OnMoveDown() {
 
   ExecuteMoveKey(path, key, 1);
   history_manager_.Push({
-    [this, path, key]() { ExecuteMoveKey(path, key, -1); },
+    [this, path, next_focus_key]() { ExecuteMoveKey(path, next_focus_key, -1); },
     [this, path, key]() { ExecuteMoveKey(path, key, 1); },
     path,
     key
