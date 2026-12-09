@@ -1060,6 +1060,7 @@ Decorator JsonEditor::GetColorFromType(const json::value_t type) const {
     case json::value_t::object:           return color(Color::Cyan);
     case json::value_t::string:           return color(Color::Green);
     case json::value_t::discarded:        return color(Color::GrayLight);
+    default:                              return color(Color::Default);
   }
 }
 
