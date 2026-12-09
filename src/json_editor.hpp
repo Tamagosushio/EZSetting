@@ -226,7 +226,8 @@ class JsonEditor {
   /// @param path 親ノードへのパス。
   /// @param key 移動するキー。
   /// @param direction 移動方向 (-1: up, 1: down)。
-  void ExecuteMoveKey(const std::vector<std::string>& path, const std::string& key, int direction);
+  /// @return 移動した場合はtrue、移動できなければfalse。
+  bool ExecuteMoveKey(const std::vector<std::string>& path, const std::string& key, int direction);
 
   /* ユーティリティ */
   /// @brief ルートからのパスに基づいてjsonのノードを得る。

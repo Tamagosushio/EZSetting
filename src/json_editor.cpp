@@ -631,7 +631,7 @@ void JsonEditor::OnMoveUp() {
     } catch (...) {}
   }
 
-  ExecuteMoveKey(path, key, -1);
+  if (!ExecuteMoveKey(path, key, -1)) return;
   history_manager_.Push({
     [this, path, next_focus_key]() { ExecuteMoveKey(path, next_focus_key, 1); },
     [this, path, key]() { ExecuteMoveKey(path, key, -1); },
@@ -663,7 +663,7 @@ void JsonEditor::OnMoveDown() {
     } catch (...) {}
   }
 
-  ExecuteMoveKey(path, key, 1);
+  if (!ExecuteMoveKey(path, key, 1)) return;
   history_manager_.Push({
     [this, path, next_focus_key]() { ExecuteMoveKey(path, next_focus_key, -1); },
     [this, path, key]() { ExecuteMoveKey(path, key, 1); },
@@ -677,17 +677,18 @@ void JsonEditor::OnMoveDown() {
   UpdateEditorPane();
 }
 
-void JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std::string& key, int direction) {
+bool JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std::string& key, int direction) {
   json& parent = GetNode(input_json_, path);
   if (parent.is_array()) {
     try {
-      int index = std::stoul(key);
+      int index = static_cast<int>(std::stoul(key));
       int new_index = index + direction;
-      if (new_index < 0 || new_index >= parent.size()) return;
-
-      // Swap elements
+      if (new_index < 0 || static_cast<size_t>(new_index) >= parent.size()) return false;
       std::swap(parent[index], parent[new_index]);
-    } catch (...) {}
+      return true;
+    } catch (...) {
+      return false;
+    }
   } else if (parent.is_object()) {
     // オブジェクトの順序変更は、全要素をリスト化して位置を入れ替え、再構築する
     std::vector<std::pair<std::string, json>> items;
@@ -701,9 +702,9 @@ void JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std:
       current_idx++;
     }
 
-    if (index == -1) return;
+    if (index == -1) return false;
     int new_index = index + direction;
-    if (new_index < 0 || new_index >= items.size()) return;
+    if (new_index < 0 || static_cast<size_t>(new_index) >= items.size()) return false;
 
     // Swap
     std::swap(items[index], items[new_index]);
@@ -713,7 +714,9 @@ void JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std:
     for (const auto& item : items) {
       parent[item.first] = item.second;
     }
+    return true;
   }
+  return false;
 }
 
 Component JsonEditor::BuildSearchModal() {
