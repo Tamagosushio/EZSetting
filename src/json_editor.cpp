@@ -320,11 +320,11 @@ void JsonEditor::OnEditorEnter() {
   json& parent_node = GetNode(input_json_, current_path_);
   UpdateJsonValue(parent_node, key, editable_content_);
   json* new_node_ptr = nullptr;
-  if (node_ptr->is_array()) {
+  if (parent_node.is_array()) {
     try {
       new_node_ptr = &parent_node[std::stoul(key)];
-    } catch (...) { }
-  } else {
+    } catch (...) {}
+  } else if (parent_node.is_object()) {
     new_node_ptr = &parent_node[key];
   }
   if (new_node_ptr && old_value != *new_node_ptr) {
