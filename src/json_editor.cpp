@@ -35,7 +35,14 @@ const EditAction* HistoryManager::Redo() {
 }
 
 JsonEditor::JsonEditor(json& data, const std::string& filename, std::function<void()> on_quit)
-  : input_json_(data), filename_(filename), on_quit_(on_quit), selected_tree_item_index_(0), selected_editor_tab_index_(0), search_from_root_(true) {
+  : input_json_(data),
+    filename_(filename),
+    on_quit_(on_quit),
+    selected_tree_item_index_(0),
+    selected_editor_tab_index_(0),
+    modal_state_(0),
+    search_from_root_(true),
+    current_search_result_index_(0) {
   // メインUIコンポーネント
   edit_component_ = Input(&editable_content_, "Enter value (e.g., \"text\", 123, true, null)", edit_input_option_);
   edit_component_ |= CatchEvent([this](Event event) {
