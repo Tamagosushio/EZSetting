@@ -1002,10 +1002,10 @@ json& JsonEditor::GetNode(json& root, const std::vector<std::string>& path) cons
   for (const auto& key_or_index : path) {
     try {
       if (node->is_object()) {
-        node = &(*node)[key_or_index];
+        node = &node->at(key_or_index);
       } else if (node->is_array()) {
         size_t index = std::stoul(key_or_index);
-        node = &(*node)[index];
+        node = &node->at(index);
       }
     } catch (...) {
       return root;
