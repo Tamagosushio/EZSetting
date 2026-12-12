@@ -345,6 +345,7 @@ void JsonEditor::OnEditorEnter() {
     });
   }
   UpdateTreeEntries();
+  UpdateEditorPane();
   tree_menu_->TakeFocus();
 }
 
