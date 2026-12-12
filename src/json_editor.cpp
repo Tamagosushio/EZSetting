@@ -603,7 +603,12 @@ void JsonEditor::OnRenameSubmit() {
     return;
   }
   std::string current_key = GetCurrentSelectionKey();
-  if (cleaned_key != current_key && node.contains(cleaned_key)) {
+  if (cleaned_key == current_key) {
+    modal_state_ = 0;
+    tree_menu_->TakeFocus();
+    return;
+  }
+  if (node.contains(cleaned_key)) {
     editor_hint_ = "Error: This key is already in use.";
     rename_key_input_->TakeFocus();
     return;
@@ -980,6 +985,7 @@ void JsonEditor::ExecuteRemoveArrayElement(const std::vector<std::string>& path,
 }
 
 void JsonEditor::ExecuteRenameKey(const std::vector<std::string>& path, const std::string& old_key, const std::string& new_key) {
+  if (old_key == new_key) return;
   json& node = GetNode(input_json_, path);
   node[new_key] = node[old_key];
   node.erase(old_key);
