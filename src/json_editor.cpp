@@ -445,6 +445,11 @@ void JsonEditor::OnAddSubmit() {
       add_key_input_->TakeFocus();
       return;
     }
+    if (node.contains(cleaned_key)) {
+      editor_hint_ = "Error: This key is already in use.";
+      add_key_input_->TakeFocus();
+      return;
+    }
     ExecuteAddKey(current_path_, cleaned_key, nullptr);
     history_manager_.Push({
       [this, path, cleaned_key]() { ExecuteRemoveKey(path, cleaned_key); },
