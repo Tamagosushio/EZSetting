@@ -35,19 +35,25 @@ int main(int argc, char* argv[]) {
       screen.Loop(editor.GetLayout());
     } catch (...) {}
     std::cout << "\nSaving changed to " << argv[1] << "..." << std::endl;
+    std::string serialized;
+    try {
+      serialized = input_json.dump(2);
+    } catch (const json::exception& e) {
+      std::cerr << "Error saving JSON: " << e.what() << std::endl;
+      return EXIT_FAILURE;
+    }
     std::ofstream output_file(argv[1]);
     if (!output_file) {
       std::cerr << "Error: Could not open file" << argv[1] << " for writing." << std::endl;
       return EXIT_FAILURE;
     }
-    try {
-      output_file << input_json.dump(2);
-      output_file.close();
-      std::cout << "Done." << std::endl;
-    } catch (json::exception& e) {
-      std::cerr << "Error saving JSON: " << e.what() << std::endl;
+    output_file << serialized;
+    if (!output_file) {
+      std::cerr << "Error: Failed to write to file " << argv[1] << std::endl;
       return EXIT_FAILURE;
     }
+    output_file.close();
+    std::cout << "Done." << std::endl;
     return EXIT_SUCCESS;
   };
   
