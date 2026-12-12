@@ -393,13 +393,13 @@ Component JsonEditor::BuildAddModal() {
     Button("Cancel", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
   });
   auto modal = Container::Vertical({
-    add_key_input_,
-    add_value_input_,
+    add_key_input_ | Maybe([this] { return GetNode(input_json_, current_path_).is_object(); }),
+    add_value_input_ | Maybe([this] { return GetNode(input_json_, current_path_).is_array(); }),
     buttons,
   });
   auto modal_renderer = Renderer(modal, [this, buttons] {
     json& node = GetNode(input_json_, current_path_);
-    Element input_field = nullptr;
+    Element input_field = emptyElement();
     std::string title = "Add Entry";
     if (node.is_object()) {
       title = "Add New Key (Value will be null)";
