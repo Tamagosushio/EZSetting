@@ -1016,6 +1016,7 @@ json& JsonEditor::GetNode(json& root, const std::vector<std::string>& path) cons
 
 std::string JsonEditor::CleanStringForJson(std::string str) const {
   str.erase(std::remove(str.begin(), str.end(), '\n'), str.end());
+  str.erase(std::remove(str.begin(), str.end(), '\r'), str.end());
   return str;
 }
 
