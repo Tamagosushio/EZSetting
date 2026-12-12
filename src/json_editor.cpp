@@ -977,7 +977,7 @@ void JsonEditor::ExecuteInsertArrayElement(const std::vector<std::string>& path,
   json& arr = GetNode(input_json_, path);
   if (arr.is_array()) {
     auto iter = arr.begin();
-    if (index <= arr.size()) {
+    if (index >= 0 && static_cast<size_t>(index) <= arr.size()) {
       arr.insert(iter + index, value);
     }
   }
@@ -985,7 +985,7 @@ void JsonEditor::ExecuteInsertArrayElement(const std::vector<std::string>& path,
 
 void JsonEditor::ExecuteRemoveArrayElement(const std::vector<std::string>& path, int index) {
   json& arr = GetNode(input_json_, path);
-  if (arr.is_array() && index < arr.size()) {
+  if (arr.is_array() && index >= 0 && static_cast<size_t>(index) < arr.size()) {
     arr.erase(index);
   }
 }
