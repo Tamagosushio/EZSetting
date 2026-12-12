@@ -939,7 +939,7 @@ void JsonEditor::RestoreView(const EditAction& action) {
   UpdateBreadcrumbComponent();
   UpdateTreeEntries();
   const int new_index = GetIndexFromEntries(action.focus_key);
-  selected_tree_item_index_ = new_index;
+  selected_tree_item_index_ = (new_index >= 0) ? new_index : 0;
   UpdateEditorPane();
   tree_menu_->TakeFocus();
 }
