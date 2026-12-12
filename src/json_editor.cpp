@@ -493,7 +493,7 @@ Component JsonEditor::BuildDeleteModal() {
   auto modal_renderer = Renderer(buttons, [this, buttons] {
     return vbox({
       text("Are you sure you want to delete this item?") | center,
-      text("This action cannnot be undone.") | center,
+      text("This action cannot be undone.") | center,
       separator(),
       text("Item: " + GetCurrentSelectionKey()) | center,
       separator(),
