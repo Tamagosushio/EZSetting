@@ -16,6 +16,16 @@
 
 using json = ordered_json;
 
+/// @brief モーダルの表示状態
+enum class ModalState {
+  kNone = 0,
+  kAdd,
+  kDelete,
+  kRename,
+  kSearch,
+  kHelp,
+};
+
 /// @brief メニュー項目が持つ情報
 struct TreeEntry {
   std::string label;
@@ -165,6 +175,12 @@ class JsonEditor {
   /// @brief ツリーを更新→インデックスにフォーカスを当てる→モーダルを閉じる。
   /// @param focus_index フォーカスを当てるインデックス。
   void RefreshTreeAndCloseModal(int focus_index);
+
+  /// @brief モーダル状態を設定する。
+  void SetModalState(ModalState state);
+
+  /// @brief 現在のモーダル状態を取得する。
+  ModalState GetModalState() const;
 
   /* Undo/Redo */
   /// @brief Undo処理を実行。
