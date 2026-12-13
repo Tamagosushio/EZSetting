@@ -35,7 +35,14 @@ const EditAction* HistoryManager::Redo() {
 }
 
 JsonEditor::JsonEditor(json& data, const std::string& filename, std::function<void()> on_quit)
-  : input_json_(data), filename_(filename), on_quit_(on_quit), selected_tree_item_index_(0), selected_editor_tab_index_(0), search_from_root_(true) {
+  : input_json_(data),
+    filename_(filename),
+    on_quit_(on_quit),
+    selected_tree_item_index_(0),
+    selected_editor_tab_index_(0),
+    modal_state_(0),
+    search_from_root_(true),
+    current_search_result_index_(0) {
   // メインUIコンポーネント
   edit_component_ = Input(&editable_content_, "Enter value (e.g., \"text\", 123, true, null)", edit_input_option_);
   edit_component_ |= CatchEvent([this](Event event) {
@@ -320,11 +327,11 @@ void JsonEditor::OnEditorEnter() {
   json& parent_node = GetNode(input_json_, current_path_);
   UpdateJsonValue(parent_node, key, editable_content_);
   json* new_node_ptr = nullptr;
-  if (node_ptr->is_array()) {
+  if (parent_node.is_array()) {
     try {
       new_node_ptr = &parent_node[std::stoul(key)];
-    } catch (...) { }
-  } else {
+    } catch (...) {}
+  } else if (parent_node.is_object()) {
     new_node_ptr = &parent_node[key];
   }
   if (new_node_ptr && old_value != *new_node_ptr) {
@@ -338,6 +345,7 @@ void JsonEditor::OnEditorEnter() {
     });
   }
   UpdateTreeEntries();
+  UpdateEditorPane();
   tree_menu_->TakeFocus();
 }
 
@@ -385,13 +393,13 @@ Component JsonEditor::BuildAddModal() {
     Button("Cancel", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
   });
   auto modal = Container::Vertical({
-    add_key_input_,
-    add_value_input_,
+    add_key_input_ | Maybe([this] { return GetNode(input_json_, current_path_).is_object(); }),
+    add_value_input_ | Maybe([this] { return GetNode(input_json_, current_path_).is_array(); }),
     buttons,
   });
   auto modal_renderer = Renderer(modal, [this, buttons] {
     json& node = GetNode(input_json_, current_path_);
-    Element input_field = nullptr;
+    Element input_field = emptyElement();
     std::string title = "Add Entry";
     if (node.is_object()) {
       title = "Add New Key (Value will be null)";
@@ -438,6 +446,11 @@ void JsonEditor::OnAddSubmit() {
       add_key_input_->TakeFocus();
       return;
     }
+    if (node.contains(cleaned_key)) {
+      editor_hint_ = "Error: This key is already in use.";
+      add_key_input_->TakeFocus();
+      return;
+    }
     ExecuteAddKey(current_path_, cleaned_key, nullptr);
     history_manager_.Push({
       [this, path, cleaned_key]() { ExecuteRemoveKey(path, cleaned_key); },
@@ -480,7 +493,7 @@ Component JsonEditor::BuildDeleteModal() {
   auto modal_renderer = Renderer(buttons, [this, buttons] {
     return vbox({
       text("Are you sure you want to delete this item?") | center,
-      text("This action cannnot be undone.") | center,
+      text("This action cannot be undone.") | center,
       separator(),
       text("Item: " + GetCurrentSelectionKey()) | center,
       separator(),
@@ -544,7 +557,7 @@ Component JsonEditor::BuildRenameModal() {
     return false;
   });
   auto buttons = Container::Horizontal({
-    Button("OK", [this] { OnAddSubmit(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
+    Button("OK", [this] { OnRenameSubmit(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
     Button("Cancel", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
   });
   auto modal = Container::Vertical({
@@ -596,7 +609,12 @@ void JsonEditor::OnRenameSubmit() {
     return;
   }
   std::string current_key = GetCurrentSelectionKey();
-  if (cleaned_key != current_key && node.contains(cleaned_key)) {
+  if (cleaned_key == current_key) {
+    modal_state_ = 0;
+    tree_menu_->TakeFocus();
+    return;
+  }
+  if (node.contains(cleaned_key)) {
     editor_hint_ = "Error: This key is already in use.";
     rename_key_input_->TakeFocus();
     return;
@@ -624,16 +642,16 @@ void JsonEditor::OnMoveUp() {
   json& parent = GetNode(input_json_, path);
   if (parent.is_array()) {
     try {
-      int index = std::stoul(key);
+      int index = static_cast<int>(std::stoul(key));
       if (index > 0) {
         next_focus_key = std::to_string(index - 1);
       }
     } catch (...) {}
   }
 
-  ExecuteMoveKey(path, key, -1);
+  if (!ExecuteMoveKey(path, key, -1)) return;
   history_manager_.Push({
-    [this, path, key]() { ExecuteMoveKey(path, key, 1); },
+    [this, path, next_focus_key]() { ExecuteMoveKey(path, next_focus_key, 1); },
     [this, path, key]() { ExecuteMoveKey(path, key, -1); },
     path,
     key
@@ -656,16 +674,16 @@ void JsonEditor::OnMoveDown() {
   json& parent = GetNode(input_json_, path);
   if (parent.is_array()) {
     try {
-      int index = std::stoul(key);
-      if (index < parent.size() - 1) {
+      int index = static_cast<int>(std::stoul(key));
+      if (!parent.empty() && static_cast<size_t>(index) + 1 < parent.size()) {
         next_focus_key = std::to_string(index + 1);
       }
     } catch (...) {}
   }
 
-  ExecuteMoveKey(path, key, 1);
+  if (!ExecuteMoveKey(path, key, 1)) return;
   history_manager_.Push({
-    [this, path, key]() { ExecuteMoveKey(path, key, -1); },
+    [this, path, next_focus_key]() { ExecuteMoveKey(path, next_focus_key, -1); },
     [this, path, key]() { ExecuteMoveKey(path, key, 1); },
     path,
     key
@@ -677,17 +695,18 @@ void JsonEditor::OnMoveDown() {
   UpdateEditorPane();
 }
 
-void JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std::string& key, int direction) {
+bool JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std::string& key, int direction) {
   json& parent = GetNode(input_json_, path);
   if (parent.is_array()) {
     try {
-      int index = std::stoul(key);
+      int index = static_cast<int>(std::stoul(key));
       int new_index = index + direction;
-      if (new_index < 0 || new_index >= parent.size()) return;
-
-      // Swap elements
+      if (new_index < 0 || static_cast<size_t>(new_index) >= parent.size()) return false;
       std::swap(parent[index], parent[new_index]);
-    } catch (...) {}
+      return true;
+    } catch (...) {
+      return false;
+    }
   } else if (parent.is_object()) {
     // オブジェクトの順序変更は、全要素をリスト化して位置を入れ替え、再構築する
     std::vector<std::pair<std::string, json>> items;
@@ -701,9 +720,9 @@ void JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std:
       current_idx++;
     }
 
-    if (index == -1) return;
+    if (index == -1) return false;
     int new_index = index + direction;
-    if (new_index < 0 || new_index >= items.size()) return;
+    if (new_index < 0 || static_cast<size_t>(new_index) >= items.size()) return false;
 
     // Swap
     std::swap(items[index], items[new_index]);
@@ -713,7 +732,9 @@ void JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std:
     for (const auto& item : items) {
       parent[item.first] = item.second;
     }
+    return true;
   }
+  return false;
 }
 
 Component JsonEditor::BuildSearchModal() {
@@ -919,7 +940,7 @@ void JsonEditor::RestoreView(const EditAction& action) {
   UpdateBreadcrumbComponent();
   UpdateTreeEntries();
   const int new_index = GetIndexFromEntries(action.focus_key);
-  selected_tree_item_index_ = new_index;
+  selected_tree_item_index_ = (new_index >= 0) ? new_index : 0;
   UpdateEditorPane();
   tree_menu_->TakeFocus();
 }
@@ -956,7 +977,7 @@ void JsonEditor::ExecuteInsertArrayElement(const std::vector<std::string>& path,
   json& arr = GetNode(input_json_, path);
   if (arr.is_array()) {
     auto iter = arr.begin();
-    if (index <= arr.size()) {
+    if (index >= 0 && static_cast<size_t>(index) <= arr.size()) {
       arr.insert(iter + index, value);
     }
   }
@@ -964,12 +985,13 @@ void JsonEditor::ExecuteInsertArrayElement(const std::vector<std::string>& path,
 
 void JsonEditor::ExecuteRemoveArrayElement(const std::vector<std::string>& path, int index) {
   json& arr = GetNode(input_json_, path);
-  if (arr.is_array() && index < arr.size()) {
+  if (arr.is_array() && index >= 0 && static_cast<size_t>(index) < arr.size()) {
     arr.erase(index);
   }
 }
 
 void JsonEditor::ExecuteRenameKey(const std::vector<std::string>& path, const std::string& old_key, const std::string& new_key) {
+  if (old_key == new_key) return;
   json& node = GetNode(input_json_, path);
   node[new_key] = node[old_key];
   node.erase(old_key);
@@ -980,10 +1002,10 @@ json& JsonEditor::GetNode(json& root, const std::vector<std::string>& path) cons
   for (const auto& key_or_index : path) {
     try {
       if (node->is_object()) {
-        node = &(*node)[key_or_index];
+        node = &node->at(key_or_index);
       } else if (node->is_array()) {
         size_t index = std::stoul(key_or_index);
-        node = &(*node)[index];
+        node = &node->at(index);
       }
     } catch (...) {
       return root;
@@ -994,6 +1016,7 @@ json& JsonEditor::GetNode(json& root, const std::vector<std::string>& path) cons
 
 std::string JsonEditor::CleanStringForJson(std::string str) const {
   str.erase(std::remove(str.begin(), str.end(), '\n'), str.end());
+  str.erase(std::remove(str.begin(), str.end(), '\r'), str.end());
   return str;
 }
 
@@ -1050,6 +1073,7 @@ Decorator JsonEditor::GetColorFromType(const json::value_t type) const {
     case json::value_t::object:           return color(Color::Cyan);
     case json::value_t::string:           return color(Color::Green);
     case json::value_t::discarded:        return color(Color::GrayLight);
+    default:                              return color(Color::Default);
   }
 }
 

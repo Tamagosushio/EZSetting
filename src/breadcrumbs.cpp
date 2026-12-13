@@ -50,7 +50,3 @@ ftxui::ButtonOption BreadcrumbComponent::MakeFlatButtonOption() const {
   };
   return flat_button_option;
 }
-
-ftxui::Component breadcrumb_container_; 
-std::vector<std::string> entries_;
-std::function<void(int)> on_select_;
