@@ -37,7 +37,14 @@ add_executable(ezsetting
   src/json_editor.cpp
   src/breadcrumbs.cpp
 )
-target_include_directories(ezsetting PRIVATE src ${fifo_map_SOURCE_DIR}/src)
+target_include_directories(ezsetting PRIVATE src)
+target_include_directories(ezsetting SYSTEM PRIVATE ${fifo_map_SOURCE_DIR}/src)
+
+if(MSVC)
+  target_compile_options(ezsetting PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(ezsetting PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 target_link_libraries(ezsetting
   PRIVATE ftxui::screen
