@@ -1,6 +1,7 @@
 #include "json_editor.hpp"
 #include "json_types.hpp"
 
+#include <cstdlib>
 #include <string>
 #include <iostream>
 #include <fstream>
@@ -26,7 +27,7 @@ int main(int argc, char* argv[]) {
   }
   input_file.close(); 
 
-  auto screen = ScreenInteractive::Fullscreen();
+  auto screen = ftxui::ScreenInteractive::Fullscreen();
 
   JsonEditor editor(input_json, argv[1], screen.ExitLoopClosure());
 

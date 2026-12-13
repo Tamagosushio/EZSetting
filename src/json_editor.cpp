@@ -1,5 +1,6 @@
 #include "json_editor.hpp"
 
+using namespace ftxui;
 
 void HistoryManager::Push(const EditAction& action) {
   undo_stack_.push(action);
