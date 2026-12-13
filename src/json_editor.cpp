@@ -58,7 +58,7 @@ JsonEditor::JsonEditor(json& data, const std::string& filename, std::function<vo
   menu_option_.on_enter = [this] { OnTreeEnter(); };
   menu_option_.entries_option.transform = [this](const EntryState& state) {
     Element element = text(state.label);
-    if (0 <= state.index && state.index < entries_.size()) {
+    if (0 <= state.index && static_cast<size_t>(state.index) < entries_.size()) {
         element |= GetColorFromType(entries_[state.index].type);
     }
     if (state.active && tree_menu_->Focused()) {
@@ -256,7 +256,7 @@ void JsonEditor::UpdateTreeEntries() {
 }
 
 void JsonEditor::OnTreeEnter() {
-  if (entries_.empty() || selected_tree_item_index_ < 0 || selected_tree_item_index_ >= entries_.size()) return;
+  if (entries_.empty() || selected_tree_item_index_ < 0 || static_cast<size_t>(selected_tree_item_index_) >= entries_.size()) return;
   const auto& entry = entries_[selected_tree_item_index_];
   bool path_changed = false;
   if (entry.key == "..") {
@@ -367,7 +367,9 @@ void JsonEditor::UpdateJsonValue(json& parent_node, const std::string& key, cons
 }
 
 Component JsonEditor::BuildAddModal() {
-  add_key_input_ = Input(&new_key_, "New Key", InputOption{.on_enter = [this]{ OnAddSubmit(); }});
+  InputOption add_key_option;
+  add_key_option.on_enter = [this] { OnAddSubmit(); };
+  add_key_input_ = Input(&new_key_, "New Key", add_key_option);
   add_key_input_ |= CatchEvent([this](Event event) {
     if (event == Event::Return) {
       OnAddSubmit();
@@ -375,7 +377,9 @@ Component JsonEditor::BuildAddModal() {
     }
     return false;
   });
-  add_value_input_ = Input(&new_value_, "Value (JSON literal)", InputOption{.on_enter = [this]{ OnAddSubmit(); }});
+  InputOption add_value_option;
+  add_value_option.on_enter = [this] { OnAddSubmit(); };
+  add_value_input_ = Input(&new_value_, "Value (JSON literal)", add_value_option);
   add_value_input_ |= CatchEvent([this](Event event) {
     if (event == Event::Return) {
       OnAddSubmit();
@@ -526,7 +530,7 @@ void JsonEditor::OnDeleteSubmit() {
         key,
       });
     } else if (node.is_array()) {
-      deleted_index = std::stoul(key);
+      deleted_index = static_cast<int>(std::stoul(key));
       deleted_value = node[deleted_index];
       ExecuteRemoveArrayElement(current_path_, deleted_index);
       history_manager_.Push({
@@ -543,7 +547,9 @@ void JsonEditor::OnDeleteSubmit() {
 }
 
 Component JsonEditor::BuildRenameModal() {
-  rename_key_input_ = Input(&rename_key_, "Rename Key", InputOption{.on_enter = [this]{ OnRenameSubmit(); }});
+  InputOption rename_key_option;
+  rename_key_option.on_enter = [this] { OnRenameSubmit(); };
+  rename_key_input_ = Input(&rename_key_, "Rename Key", rename_key_option);
   rename_key_input_ |= CatchEvent([this](Event event) {
     if (event == Event::Return) {
       OnRenameSubmit();
@@ -733,7 +739,9 @@ bool JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std:
 }
 
 Component JsonEditor::BuildSearchModal() {
-  search_input_ = Input(&search_query_, "Search", InputOption{.on_enter = [this]{ OnSearchSubmit(); }});
+  InputOption search_option;
+  search_option.on_enter = [this] { OnSearchSubmit(); };
+  search_input_ = Input(&search_query_, "Search", search_option);
   search_input_ |= CatchEvent([this](Event event) {
     if (event == Event::Return) {
       search_results_menu_->TakeFocus();
@@ -834,7 +842,7 @@ void JsonEditor::OnSearchSubmit() {
 }
 
 void JsonEditor::OnSearchResultEnter() {
-  if (search_results_.empty() || current_search_result_index_ < 0 || current_search_result_index_ >= search_results_.size()) {
+  if (search_results_.empty() || current_search_result_index_ < 0 || static_cast<size_t>(current_search_result_index_) >= search_results_.size()) {
     return;
   }
   std::vector<std::string> target_path = search_results_[current_search_result_index_];
@@ -903,7 +911,7 @@ Component JsonEditor::ApplyModalBehavors(Component modal) {
 
 void JsonEditor::RefreshTreeAndCloseModal(int focus_index) {
   UpdateTreeEntries();
-  if (focus_index < 0 || focus_index >= entries_.size()) {
+  if (focus_index < 0 || static_cast<size_t>(focus_index) >= entries_.size()) {
     focus_index = 0;
   }
   selected_tree_item_index_ = focus_index;
@@ -1024,14 +1032,14 @@ std::string JsonEditor::CleanStringForJson(std::string str) const {
 }
 
 std::string JsonEditor::GetCurrentSelectionKey() {
-  if (entries_.empty() || selected_tree_item_index_ < 0 || selected_tree_item_index_ >= entries_.size()) {
+  if (entries_.empty() || selected_tree_item_index_ < 0 || static_cast<size_t>(selected_tree_item_index_) >= entries_.size()) {
     return "[None]";
   }
   return entries_[selected_tree_item_index_].key;
 }
 
 json* JsonEditor::GetCurrentSelectedNode(std::string& out_key) const {
-  if (entries_.empty() || selected_tree_item_index_ < 0 || selected_tree_item_index_ >= entries_.size()) {
+  if (entries_.empty() || selected_tree_item_index_ < 0 || static_cast<size_t>(selected_tree_item_index_) >= entries_.size()) {
     out_key = "[None]";
     return nullptr;
   }

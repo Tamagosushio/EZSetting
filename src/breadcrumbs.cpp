@@ -14,10 +14,10 @@ BreadcrumbComponent::BreadcrumbComponent(
 void BreadcrumbComponent::SetEntries(const std::vector<std::string>& new_entries) {
   entries_ = new_entries;
   breadcrumb_container_->DetachAllChildren();
-  for (int i = 0; i < entries_.size(); ++i) {
+  for (size_t i = 0; i < entries_.size(); ++i) {
     auto button = ftxui::Button(entries_[i], [this, i]() {
       if (on_select_) {
-        on_select_(i);
+        on_select_(static_cast<int>(i));
       }
     }, MakeFlatButtonOption());
     breadcrumb_container_->Add(button);
@@ -26,8 +26,8 @@ void BreadcrumbComponent::SetEntries(const std::vector<std::string>& new_entries
 
 ftxui::Element BreadcrumbComponent::OnRender() {
   std::vector<ftxui::Element> elements;
-  int num_children = breadcrumb_container_->ChildCount();
-  for (int i = 0; i < num_children; ++i) {
+  size_t num_children = breadcrumb_container_->ChildCount();
+  for (size_t i = 0; i < num_children; ++i) {
     elements.push_back(breadcrumb_container_->ChildAt(i)->Render());
     if (i < num_children - 1) {
       elements.push_back(ftxui::text(" > ") | ftxui::dim);
