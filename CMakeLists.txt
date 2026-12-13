@@ -25,6 +25,7 @@ FetchContent_Declare(ftxui
 FetchContent_Declare(fifo_map
   GIT_REPOSITORY https://github.com/nlohmann/fifo_map.git
   GIT_TAG        master
+  EXCLUDE_FROM_ALL
 )
 FetchContent_Declare(json
   GIT_REPOSITORY https://github.com/nlohmann/json.git
