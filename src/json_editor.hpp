@@ -14,8 +14,17 @@
 #include <algorithm>
 #include <stack>
 
-using namespace ftxui;
 using json = ordered_json;
+
+/// @brief モーダルの表示状態
+enum class ModalState {
+  kNone = 0,
+  kAdd,
+  kDelete,
+  kRename,
+  kSearch,
+  kHelp,
+};
 
 /// @brief メニュー項目が持つ情報
 struct TreeEntry {
@@ -67,15 +76,15 @@ class JsonEditor {
   JsonEditor(json& data, const std::string& filename, std::function<void()> on_quit);
 
   /// @brief 最終的なレンダリングコンポーネントを取得する。
-  Component GetLayout();
+  ftxui::Component GetLayout();
 
  private:
   /* レイアウト & レンダリング */
   /// @brief メインレイアウトを構築する。
-  Component BuildMainLayout();
+  ftxui::Component BuildMainLayout();
 
   /// @brief ビューアタブを描画する。
-  Element RenderViewer();
+  ftxui::Element RenderViewer();
 
   /// @brief パンくずリストコンポーネントを更新する。
   void UpdateBreadcrumbComponent();
@@ -100,7 +109,7 @@ class JsonEditor {
   /* モーダル */
   /// @brief 追加モーダルを構築する。
   /// @return モーダルのコンポーネント。
-  Component BuildAddModal();
+  ftxui::Component BuildAddModal();
 
   /// @brief 追加モーダルを開く処理。
   /// @return モーダルを開けたらtrue。開けなかったらfalse。
@@ -111,7 +120,7 @@ class JsonEditor {
 
   /// @brief 削除モーダルを構築する。
   /// @return モーダルのコンポーネント。
-  Component BuildDeleteModal();
+  ftxui::Component BuildDeleteModal();
 
   /// @brief 削除モーダルを開く処理。
   /// @return モーダルを開けたらtrue。開けなかったらfalse。
@@ -122,7 +131,7 @@ class JsonEditor {
 
   /// @brief 改名モーダルを構築する。
   /// @return モーダルのコンポーネント。
-  Component BuildRenameModal();
+  ftxui::Component BuildRenameModal();
 
   /// @brief 改名モーダルを開く処理。
   /// @return モーダルを開けたらtrue。開けなかったらfalse。
@@ -139,14 +148,14 @@ class JsonEditor {
   void OnMoveDown();
 
   /// @brief 検索モーダルを構築する。
-  Component BuildSearchModal();
+  ftxui::Component BuildSearchModal();
 
   /// @brief 検索モーダルを開く処理。
   /// @return モーダルを開けたらtrue。開けなかったらfalse。
   bool OnOpenSearchModal();
 
   /// @brief ヘルプモーダルを構築する。
-  Component BuildHelpModal();
+  ftxui::Component BuildHelpModal();
 
   /// @brief ヘルプモーダルを開く処理。
   /// @return モーダルを開けたらtrue。開けなかったらfalse。
@@ -161,11 +170,17 @@ class JsonEditor {
   /// @brief モーダル共通の動作（Escで閉じる）を適用。
   /// @param modal 適用させるモーダル。
   /// @return 適用後のコンポーネント。
-  Component ApplyModalBehavors(Component modal);
+  ftxui::Component ApplyModalBehavors(ftxui::Component modal);
 
   /// @brief ツリーを更新→インデックスにフォーカスを当てる→モーダルを閉じる。
   /// @param focus_index フォーカスを当てるインデックス。
   void RefreshTreeAndCloseModal(int focus_index);
+
+  /// @brief モーダル状態を設定する。
+  void SetModalState(ModalState state);
+
+  /// @brief 現在のモーダル状態を取得する。
+  ModalState GetModalState() const;
 
   /* Undo/Redo */
   /// @brief Undo処理を実行。
@@ -257,11 +272,11 @@ class JsonEditor {
   /// @brief JSONの型に対応した色を得る。
   /// @param type JSONの型。
   /// @return 色を付けるデコレーター。
-  Decorator GetColorFromType(const json::value_t type) const;
+  ftxui::Decorator GetColorFromType(const json::value_t type) const;
 
   /// @brief モーダル内ボタンに適用するオプションを得る。
   /// @return ボタンオプション。
-  ButtonOption GetModalButtonOption() const;
+  ftxui::ButtonOption GetModalButtonOption() const;
 
   /* フィールド */
   json& input_json_;
@@ -278,10 +293,10 @@ class JsonEditor {
   std::string editor_hint_;
 
   /* メインUI */
-  MenuOption menu_option_;
-  Component tree_menu_;
-  InputOption edit_input_option_;
-  Component edit_component_;
+  ftxui::MenuOption menu_option_;
+  ftxui::Component tree_menu_;
+  ftxui::InputOption edit_input_option_;
+  ftxui::Component edit_component_;
   std::shared_ptr<BreadcrumbComponent> breadcrumb_component_;
 
   /* モーダル */
@@ -294,18 +309,18 @@ class JsonEditor {
   std::vector<std::vector<std::string>> search_results_;
   int current_search_result_index_;
   std::vector<std::string> search_result_labels_;
-  MenuOption search_menu_option_;
-  Component add_key_input_;
-  Component add_value_input_;
-  Component rename_key_input_;
-  Component search_input_;
-  Component search_from_root_checkbox_;
-  Component search_results_menu_;
-  Component main_layout_;
-  Component add_modal_;
-  Component delete_modal_;
-  Component rename_modal_;
-  Component search_modal_;
-  Component help_modal_;
-  Component modal_container_;
+  ftxui::MenuOption search_menu_option_;
+  ftxui::Component add_key_input_;
+  ftxui::Component add_value_input_;
+  ftxui::Component rename_key_input_;
+  ftxui::Component search_input_;
+  ftxui::Component search_from_root_checkbox_;
+  ftxui::Component search_results_menu_;
+  ftxui::Component main_layout_;
+  ftxui::Component add_modal_;
+  ftxui::Component delete_modal_;
+  ftxui::Component rename_modal_;
+  ftxui::Component search_modal_;
+  ftxui::Component help_modal_;
+  ftxui::Component modal_container_;
 };

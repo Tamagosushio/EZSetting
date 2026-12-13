@@ -5,9 +5,7 @@
 #include <string>
 #include <functional> 
 
-using namespace ftxui;
-
-class BreadcrumbComponent : public ComponentBase {
+class BreadcrumbComponent : public ftxui::ComponentBase {
 public:
   /// @brief パンくずリストのコンポーネントを構築。
   /// @param initial_entries 初期エントリー。
@@ -20,7 +18,7 @@ public:
 
   /// @brief レンダリング処理。
   /// @return パンくずリストのエレメント。
-  Element OnRender() override;
+  ftxui::Element OnRender() override;
 
 private:
   /// @brief パンくずリストの要素となるボタンのオプションを生成。

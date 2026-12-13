@@ -1,5 +1,6 @@
 #include "json_editor.hpp"
 
+using namespace ftxui;
 
 void HistoryManager::Push(const EditAction& action) {
   undo_stack_.push(action);
@@ -40,7 +41,7 @@ JsonEditor::JsonEditor(json& data, const std::string& filename, std::function<vo
     on_quit_(on_quit),
     selected_tree_item_index_(0),
     selected_editor_tab_index_(0),
-    modal_state_(0),
+    modal_state_(static_cast<int>(ModalState::kNone)),
     search_from_root_(true),
     current_search_result_index_(0) {
   // メインUIコンポーネント
@@ -57,7 +58,7 @@ JsonEditor::JsonEditor(json& data, const std::string& filename, std::function<vo
   menu_option_.on_enter = [this] { OnTreeEnter(); };
   menu_option_.entries_option.transform = [this](const EntryState& state) {
     Element element = text(state.label);
-    if (0 <= state.index && state.index < entries_.size()) {
+    if (0 <= state.index && static_cast<size_t>(state.index) < entries_.size()) {
         element |= GetColorFromType(entries_[state.index].type);
     }
     if (state.active && tree_menu_->Focused()) {
@@ -103,31 +104,25 @@ JsonEditor::JsonEditor(json& data, const std::string& filename, std::function<vo
 Component JsonEditor::GetLayout() {
   return Renderer(modal_container_, [this] {
     Element document = main_layout_->Render();
-    if (modal_state_ == 1) {
-      document = dbox({
-        document,
-        add_modal_->Render() | clear_under | center,
-      });
-    } else if (modal_state_ == 2) {
-      document = dbox({
-        document,
-        delete_modal_->Render() | clear_under | center,
-      });
-    } else if (modal_state_ == 3) {
-      document = dbox({
-        document,
-        rename_modal_->Render() | clear_under | center,
-      });
-    } else if (modal_state_ == 4) {
-      document = dbox({
-        document,
-        search_modal_->Render() | clear_under | center,
-      });
-    } else if (modal_state_ == 5) {
-      document = dbox({
-        document,
-        help_modal_->Render() | clear_under | center,
-      });
+    switch (GetModalState()) {
+      case ModalState::kAdd:
+        document = dbox({ document, add_modal_->Render() | clear_under | center });
+        break;
+      case ModalState::kDelete:
+        document = dbox({ document, delete_modal_->Render() | clear_under | center });
+        break;
+      case ModalState::kRename:
+        document = dbox({ document, rename_modal_->Render() | clear_under | center });
+        break;
+      case ModalState::kSearch:
+        document = dbox({ document, search_modal_->Render() | clear_under | center });
+        break;
+      case ModalState::kHelp:
+        document = dbox({ document, help_modal_->Render() | clear_under | center });
+        break;
+      case ModalState::kNone:
+      default:
+        break;
     }
     return document;
   });
@@ -176,7 +171,7 @@ Component JsonEditor::BuildMainLayout() {
     status_bar,
   });
   main_layout |= CatchEvent([this](Event event) {
-    if (modal_state_ == 0) {
+    if (GetModalState() == ModalState::kNone) {
       if (edit_component_->Focused()) {
         return false;
       }
@@ -261,7 +256,7 @@ void JsonEditor::UpdateTreeEntries() {
 }
 
 void JsonEditor::OnTreeEnter() {
-  if (entries_.empty() || selected_tree_item_index_ < 0 || selected_tree_item_index_ >= entries_.size()) return;
+  if (entries_.empty() || selected_tree_item_index_ < 0 || static_cast<size_t>(selected_tree_item_index_) >= entries_.size()) return;
   const auto& entry = entries_[selected_tree_item_index_];
   bool path_changed = false;
   if (entry.key == "..") {
@@ -372,7 +367,9 @@ void JsonEditor::UpdateJsonValue(json& parent_node, const std::string& key, cons
 }
 
 Component JsonEditor::BuildAddModal() {
-  add_key_input_ = Input(&new_key_, "New Key", InputOption{.on_enter = [this]{ OnAddSubmit(); }});
+  InputOption add_key_option;
+  add_key_option.on_enter = [this] { OnAddSubmit(); };
+  add_key_input_ = Input(&new_key_, "New Key", add_key_option);
   add_key_input_ |= CatchEvent([this](Event event) {
     if (event == Event::Return) {
       OnAddSubmit();
@@ -380,7 +377,9 @@ Component JsonEditor::BuildAddModal() {
     }
     return false;
   });
-  add_value_input_ = Input(&new_value_, "Value (JSON literal)", InputOption{.on_enter = [this]{ OnAddSubmit(); }});
+  InputOption add_value_option;
+  add_value_option.on_enter = [this] { OnAddSubmit(); };
+  add_value_input_ = Input(&new_value_, "Value (JSON literal)", add_value_option);
   add_value_input_ |= CatchEvent([this](Event event) {
     if (event == Event::Return) {
       OnAddSubmit();
@@ -390,7 +389,7 @@ Component JsonEditor::BuildAddModal() {
   });
   auto buttons = Container::Horizontal({
     Button("OK", [this] { OnAddSubmit(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
-    Button("Cancel", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
+    Button("Cancel", [this] { SetModalState(ModalState::kNone); tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
   });
   auto modal = Container::Vertical({
     add_key_input_ | Maybe([this] { return GetNode(input_json_, current_path_).is_object(); }),
@@ -422,12 +421,12 @@ bool JsonEditor::OnOpenAddModal() {
   json& node = GetNode(input_json_, current_path_);
   if (node.is_object()) {
     new_key_ = "";
-    modal_state_ = 1;
+    SetModalState(ModalState::kAdd);
     add_key_input_->TakeFocus();
     return true;
   } else if (node.is_array()) {
     new_value_ = "null";
-    modal_state_ = 1;
+    SetModalState(ModalState::kAdd);
     add_value_input_->TakeFocus();
     return true;
   }
@@ -478,7 +477,7 @@ void JsonEditor::OnAddSubmit() {
     UpdateTreeEntries();
     new_index = static_cast<int>(entries_.size() - 1);
   } else {
-    modal_state_ = 0;
+    SetModalState(ModalState::kNone);
     tree_menu_->TakeFocus();
     return;
   }
@@ -488,7 +487,7 @@ void JsonEditor::OnAddSubmit() {
 Component JsonEditor::BuildDeleteModal() {
   auto buttons = Container::Horizontal({
     Button("Yes (Delete)", [this] { OnDeleteSubmit(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 18),
-    Button("No (Cancel)", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 18),
+    Button("No (Cancel)", [this] { SetModalState(ModalState::kNone); tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 18),
   });
   auto modal_renderer = Renderer(buttons, [this, buttons] {
     return vbox({
@@ -509,7 +508,7 @@ bool JsonEditor::OnOpenDeleteModal() {
     editor_hint_ = "Error: Cannot delete this item.";
     return false;
   }
-  modal_state_ = 2;
+  SetModalState(ModalState::kDelete);
   return true;
 }
 
@@ -531,7 +530,7 @@ void JsonEditor::OnDeleteSubmit() {
         key,
       });
     } else if (node.is_array()) {
-      deleted_index = std::stoul(key);
+      deleted_index = static_cast<int>(std::stoul(key));
       deleted_value = node[deleted_index];
       ExecuteRemoveArrayElement(current_path_, deleted_index);
       history_manager_.Push({
@@ -548,7 +547,9 @@ void JsonEditor::OnDeleteSubmit() {
 }
 
 Component JsonEditor::BuildRenameModal() {
-  rename_key_input_ = Input(&rename_key_, "Rename Key", InputOption{.on_enter = [this]{ OnRenameSubmit(); }});
+  InputOption rename_key_option;
+  rename_key_option.on_enter = [this] { OnRenameSubmit(); };
+  rename_key_input_ = Input(&rename_key_, "Rename Key", rename_key_option);
   rename_key_input_ |= CatchEvent([this](Event event) {
     if (event == Event::Return) {
       OnRenameSubmit();
@@ -558,7 +559,7 @@ Component JsonEditor::BuildRenameModal() {
   });
   auto buttons = Container::Horizontal({
     Button("OK", [this] { OnRenameSubmit(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
-    Button("Cancel", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
+    Button("Cancel", [this] { SetModalState(ModalState::kNone); tree_menu_->TakeFocus(); }, GetModalButtonOption()) | size(WIDTH, EQUAL, 12),
   });
   auto modal = Container::Vertical({
     rename_key_input_,
@@ -570,7 +571,7 @@ Component JsonEditor::BuildRenameModal() {
       return vbox({
         text("Cannot Rename an Element in an Array"),
         separator(),
-        Button("Go Back", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); })->Render(),
+        Button("Go Back", [this] { SetModalState(ModalState::kNone); tree_menu_->TakeFocus(); })->Render(),
       }) | border;
     }
     return vbox({
@@ -590,7 +591,7 @@ bool JsonEditor::OnOpenRenameModal() {
     return false;
   }
   rename_key_ = key;
-  modal_state_ = 3;
+  SetModalState(ModalState::kRename);
   rename_key_input_->TakeFocus();
   return true;
 }
@@ -598,7 +599,7 @@ bool JsonEditor::OnOpenRenameModal() {
 void JsonEditor::OnRenameSubmit() {
   json& node = GetNode(input_json_, current_path_);
   if (!node.is_object()) {
-    modal_state_ = 0;
+    SetModalState(ModalState::kNone);
     tree_menu_->TakeFocus();
     return;
   }
@@ -610,7 +611,7 @@ void JsonEditor::OnRenameSubmit() {
   }
   std::string current_key = GetCurrentSelectionKey();
   if (cleaned_key == current_key) {
-    modal_state_ = 0;
+    SetModalState(ModalState::kNone);
     tree_menu_->TakeFocus();
     return;
   }
@@ -738,7 +739,9 @@ bool JsonEditor::ExecuteMoveKey(const std::vector<std::string>& path, const std:
 }
 
 Component JsonEditor::BuildSearchModal() {
-  search_input_ = Input(&search_query_, "Search", InputOption{.on_enter = [this]{ OnSearchSubmit(); }});
+  InputOption search_option;
+  search_option.on_enter = [this] { OnSearchSubmit(); };
+  search_input_ = Input(&search_query_, "Search", search_option);
   search_input_ |= CatchEvent([this](Event event) {
     if (event == Event::Return) {
       search_results_menu_->TakeFocus();
@@ -772,7 +775,7 @@ bool JsonEditor::OnOpenSearchModal() {
   search_query_ = "";
   search_result_labels_.clear();
   search_results_.clear();
-  modal_state_ = 4;
+  SetModalState(ModalState::kSearch);
   search_input_->TakeFocus();
   return true;
 }
@@ -839,7 +842,7 @@ void JsonEditor::OnSearchSubmit() {
 }
 
 void JsonEditor::OnSearchResultEnter() {
-  if (search_results_.empty() || current_search_result_index_ < 0 || current_search_result_index_ >= search_results_.size()) {
+  if (search_results_.empty() || current_search_result_index_ < 0 || static_cast<size_t>(current_search_result_index_) >= search_results_.size()) {
     return;
   }
   std::vector<std::string> target_path = search_results_[current_search_result_index_];
@@ -853,7 +856,7 @@ void JsonEditor::OnSearchResultEnter() {
 }
 
 Component JsonEditor::BuildHelpModal() {
-  auto close_button = Button("Close", [this] { modal_state_ = 0; tree_menu_->TakeFocus(); }, GetModalButtonOption());
+  auto close_button = Button("Close", [this] { SetModalState(ModalState::kNone); tree_menu_->TakeFocus(); }, GetModalButtonOption());
   auto modal_renderer = Renderer(close_button, [this, close_button] {
     return vbox({
       text("Help & Key Bindings") | center | bold,
@@ -890,14 +893,14 @@ Component JsonEditor::BuildHelpModal() {
 }
 
 bool JsonEditor::OnOpenHelpModal() {
-  modal_state_ = 5;
+  SetModalState(ModalState::kHelp);
   return true;
 }
 
 Component JsonEditor::ApplyModalBehavors(Component modal) {
   modal |= CatchEvent([this](Event event) {
     if (event == Event::Escape) {
-      modal_state_ = 0;
+      SetModalState(ModalState::kNone);
       tree_menu_->TakeFocus();
       return true;
     }
@@ -908,13 +911,21 @@ Component JsonEditor::ApplyModalBehavors(Component modal) {
 
 void JsonEditor::RefreshTreeAndCloseModal(int focus_index) {
   UpdateTreeEntries();
-  if (focus_index < 0 || focus_index >= entries_.size()) {
+  if (focus_index < 0 || static_cast<size_t>(focus_index) >= entries_.size()) {
     focus_index = 0;
   }
   selected_tree_item_index_ = focus_index;
   UpdateEditorPane();
   tree_menu_->TakeFocus();
-  modal_state_ = 0;
+  SetModalState(ModalState::kNone);
+}
+
+void JsonEditor::SetModalState(ModalState state) {
+  modal_state_ = static_cast<int>(state);
+}
+
+ModalState JsonEditor::GetModalState() const {
+  return static_cast<ModalState>(modal_state_);
 }
 
 void JsonEditor::PerformUndo() {
@@ -1021,14 +1032,14 @@ std::string JsonEditor::CleanStringForJson(std::string str) const {
 }
 
 std::string JsonEditor::GetCurrentSelectionKey() {
-  if (entries_.empty() || selected_tree_item_index_ < 0 || selected_tree_item_index_ >= entries_.size()) {
+  if (entries_.empty() || selected_tree_item_index_ < 0 || static_cast<size_t>(selected_tree_item_index_) >= entries_.size()) {
     return "[None]";
   }
   return entries_[selected_tree_item_index_].key;
 }
 
 json* JsonEditor::GetCurrentSelectedNode(std::string& out_key) const {
-  if (entries_.empty() || selected_tree_item_index_ < 0 || selected_tree_item_index_ >= entries_.size()) {
+  if (entries_.empty() || selected_tree_item_index_ < 0 || static_cast<size_t>(selected_tree_item_index_) >= entries_.size()) {
     out_key = "[None]";
     return nullptr;
   }

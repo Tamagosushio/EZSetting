@@ -25,6 +25,7 @@ FetchContent_Declare(ftxui
 FetchContent_Declare(fifo_map
   GIT_REPOSITORY https://github.com/nlohmann/fifo_map.git
   GIT_TAG        master
+  EXCLUDE_FROM_ALL
 )
 FetchContent_Declare(json
   GIT_REPOSITORY https://github.com/nlohmann/json.git
@@ -37,7 +38,14 @@ add_executable(ezsetting
   src/json_editor.cpp
   src/breadcrumbs.cpp
 )
-target_include_directories(ezsetting PRIVATE src ${fifo_map_SOURCE_DIR}/src)
+target_include_directories(ezsetting PRIVATE src)
+target_include_directories(ezsetting SYSTEM PRIVATE ${fifo_map_SOURCE_DIR}/src)
+
+if(MSVC)
+  target_compile_options(ezsetting PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(ezsetting PRIVATE -Wall -Wextra -Wpedantic)
+endif()
 
 target_link_libraries(ezsetting
   PRIVATE ftxui::screen
