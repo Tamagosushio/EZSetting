@@ -37,6 +37,7 @@ add_executable(ezsetting
   src/main.cpp
   src/json_editor.cpp
   src/breadcrumbs.cpp
+  src/history_manager.cpp
 )
 target_include_directories(ezsetting PRIVATE src)
 target_include_directories(ezsetting SYSTEM PRIVATE ${fifo_map_SOURCE_DIR}/src)
