@@ -33,24 +33,30 @@ FetchContent_Declare(json
 )
 FetchContent_MakeAvailable(ftxui json fifo_map)
 
+add_library(ezsetting_core STATIC
+  src/history_manager.cpp
+  src/json_document.cpp
+)
+target_include_directories(ezsetting_core PUBLIC src)
+target_include_directories(ezsetting_core SYSTEM PUBLIC ${fifo_map_SOURCE_DIR}/src)
+target_link_libraries(ezsetting_core PUBLIC nlohmann_json::nlohmann_json)
+
 add_executable(ezsetting
   src/main.cpp
   src/json_editor.cpp
   src/breadcrumbs.cpp
-  src/history_manager.cpp
 )
-target_include_directories(ezsetting PRIVATE src)
-target_include_directories(ezsetting SYSTEM PRIVATE ${fifo_map_SOURCE_DIR}/src)
-
-if(MSVC)
-  target_compile_options(ezsetting PRIVATE /W4 /utf-8)
-else()
-  target_compile_options(ezsetting PRIVATE -Wall -Wextra -Wpedantic)
-endif()
-
 target_link_libraries(ezsetting
+  PRIVATE ezsetting_core
   PRIVATE ftxui::screen
   PRIVATE ftxui::dom
   PRIVATE ftxui::component
-  PRIVATE nlohmann_json::nlohmann_json
 )
+
+if(MSVC)
+  target_compile_options(ezsetting_core PRIVATE /W4 /utf-8)
+  target_compile_options(ezsetting PRIVATE /W4 /utf-8)
+else()
+  target_compile_options(ezsetting_core PRIVATE -Wall -Wextra -Wpedantic)
+  target_compile_options(ezsetting PRIVATE -Wall -Wextra -Wpedantic)
+endif()
