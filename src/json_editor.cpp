@@ -828,6 +828,32 @@ std::string JsonEditor::GetCurrentSelectionKey() {
   return entries_[selected_tree_item_index_].key;
 }
 
+json* JsonEditor::GetCurrentSelectedNode(std::string& out_key) {
+  if (entries_.empty() || selected_tree_item_index_ < 0 || static_cast<size_t>(selected_tree_item_index_) >= entries_.size()) {
+    out_key = "[None]";
+    return nullptr;
+  }
+  const TreeEntry& entry = entries_[selected_tree_item_index_];
+  if (entry.key == "..") {
+    out_key = "..";
+    return nullptr;
+  }
+  out_key = entry.key;
+  json& parent_node = document_.GetNode(current_path_);
+  if (parent_node.is_array()) {
+    try {
+      return &parent_node[std::stoul(out_key)];
+    } catch (...) {
+      return nullptr;
+    }
+  } else if (parent_node.is_object()) {
+    if (parent_node.contains(out_key)) {
+      return &parent_node[out_key];
+    }
+  }
+  return nullptr;
+}
+
 int JsonEditor::GetIndexFromEntries(const std::string& key) const {
   for (size_t i = 0; i < entries_.size(); ++i) {
     if (entries_[i].key == key) {
